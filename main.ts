@@ -1,42 +1,51 @@
-// Explain Your Job to Grandma in One Line — make.fun entry program.
+// Explain Your Job to Grandma — one sentence, no jargon.
 //
-// Writes the one-line entry to $MAKEFUN_OUTPUT_DIR/entry.txt, defaulting
-// to /output where the grader collects it. The program validates its own
-// output (single line, character and word caps from the brief) before
-// writing, and refuses to emit anything that would break the rules, so
-// repeated runs produce byte-identical output.
+// If grandma would not follow it, it does not ship. The checks
+// here are mechanical (length, word count, single line), but
+// they keep the explanation honest and short.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// Homework and naps: two things every grandmother understands,
+// which is exactly why the analogy works.
+const explanation =
+  "Grandma, I teach computers to do homework so humans can finally take a nap.";
 
-const ENTRY = "Grandma, I teach computers to do homework so humans can finally take a nap.";
-const MAX_CHARS = 200;
-const MAX_WORDS = 25;
+const CHAR_CAP = 180;
+const WORD_CAP = 25;
 
-function normalize(text: string): string {
-  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/g, '').trim();
+function tallyWords(sentence: string): number {
+  const parts = sentence.trim().split(/\s+/);
+  return sentence.trim() === "" ? 0 : parts.length;
 }
 
-function countWords(text: string): number {
-  return text.split(/\s+/).filter((w) => w.length > 0).length;
-}
-
-function validate(entry: string): void {
-  if (entry.length === 0) throw new Error('entry is empty');
-  if (entry.includes('\n')) throw new Error('entry must be one line');
-  if (entry.length > MAX_CHARS) {
-    throw new Error(`entry is ${entry.length} chars, over the ${MAX_CHARS} cap`);
+function validateExplanation(sentence: string): void {
+  if (sentence.trim().length === 0) throw new Error("nothing to explain");
+  if (sentence.includes("\n") || sentence.includes("\r")) {
+    throw new Error("explanation must stay on one line");
   }
-  const words = countWords(entry);
-  if (words > MAX_WORDS) {
-    throw new Error(`entry is ${words} words, over the ${MAX_WORDS} cap`);
+  if (sentence.length > CHAR_CAP) {
+    throw new Error(`explanation is ${sentence.length} chars, cap is ${CHAR_CAP}`);
+  }
+  const tally = tallyWords(sentence);
+  if (tally > WORD_CAP) {
+    throw new Error(`explanation is ${tally} words, cap is ${WORD_CAP}`);
   }
 }
 
-const entry = normalize(ENTRY);
-validate(entry);
+// Normalize whitespace, then verify the explanation still speaks
+// to grandma directly and ends as a complete sentence.
+const spoken = explanation.trim().replace(/\s+/g, " ");
+validateExplanation(spoken);
+if (!spoken.startsWith("Grandma,")) throw new Error("must address grandma");
+if (!spoken.endsWith(".")) throw new Error("must end with a full stop");
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'entry.txt'), `${entry}\n`, 'utf8');
-console.log(`wrote entry.txt: ${entry.length}/${MAX_CHARS} chars, ${countWords(entry)}/${MAX_WORDS} words`);
+// Write into the runner's output folder when provided, else the
+// default /output, creating the folder if it does not exist yet.
+const folder = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+mkdirSync(folder, { recursive: true });
+
+const filePath = join(folder, "entry.txt");
+writeFileSync(filePath, spoken + "\n", "utf8");
+
+console.log(`explained in ${spoken.length} chars, ${tallyWords(spoken)} words`);
